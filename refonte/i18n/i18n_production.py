@@ -265,7 +265,7 @@ METHODE = {
   {"titre": "Frequenza di aggiornamento della banca dati", "paras": [
    "La banca dati dell'Osservatorio è aggiornata quotidianamente sul sito del Grand Continent. Le voci possono evolvere in occasione di questi aggiornamenti, in particolare quando la responsabilità di incidenti passati viene attribuita a posteriori alla Russia dalle autorità competenti, quando tale responsabilità viene esclusa, o quando nuovi elementi portano a riqualificare un attore non determinato come attore «sospetto»."]},
   {"titre": "Prossimi aggiornamenti", "paras": [
-   "L'Osservatorio sarà aggiornato regolarmente per integrare nuove funzionalità. La prossima versione sarà pubblicata il 9 dicembre 2026."]},
+   "L'Osservatorio sarà aggiornato regolarmente per integrare nuove funzionalità. La prossima versione sarà pubblicata il 16 dicembre 2026."]},
  ],
  "es": [
   {"titre": "Presentación", "paras": [
@@ -297,6 +297,6 @@ METHODE = {
   {"titre": "Frecuencia de actualización de la base de datos", "paras": [
    "La base de datos del Observatorio se actualiza diariamente en el sitio del Grand Continent. Las entradas pueden evolucionar con estas actualizaciones, en particular cuando la responsabilidad de incidentes pasados es atribuida a posteriori a Rusia por las autoridades competentes, cuando esa responsabilidad se descarta, o cuando nuevos elementos llevan a recalificar a un actor no determinado como actor «sospechado»."]},
   {"titre": "Próximas actualizaciones", "paras": [
-   "El Observatorio se actualizará regularmente para incorporar nuevas funcionalidades. La próxima versión se publicará el 9 de diciembre de 2026."]},
+   "El Observatorio se actualizará regularmente para incorporar nuevas funcionalidades. La próxima versión se publicará el 16 de diciembre de 2026."]},
  ],
 }

@@ -528,5 +528,6 @@ exec(compile(open(os.path.join(ROOT, 'build/patch_v32.py'), encoding='utf-8').re
 exec(compile(open(os.path.join(ROOT, 'build/patch_v33.py'), encoding='utf-8').read(), 'patch_v33.py', 'exec'))
 exec(compile(open(os.path.join(ROOT, 'build/patch_v34.py'), encoding='utf-8').read(), 'patch_v34.py', 'exec'))
 exec(compile(open(os.path.join(ROOT, 'build/patch_v35.py'), encoding='utf-8').read(), 'patch_v35.py', 'exec'))
+exec(compile(open(os.path.join(ROOT, 'build/patch_v36.py'), encoding='utf-8').read(), 'patch_v36.py', 'exec'))
 open(os.path.join(ROOT, 'build/template.html'), 'w', encoding='utf-8').write(t)
 print('gabarit écrit :', len(t), 'caractères')
