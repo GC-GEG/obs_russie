@@ -1,0 +1,56 @@
+name: Nettoyage ponctuel des anciens déploiements
+
+on:
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Essai à blanc (liste sans rien supprimer)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  nettoyer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Supprimer les déploiements dont le commit n'est plus dans main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ESSAI: ${{ inputs.essai }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY}"
+          : > tous.txt
+          page=1
+          while :; do
+            lot=$(gh api "repos/$repo/deployments?per_page=100&page=$page" --jq '.[] | "\(.id) \(.sha)"')
+            [ -z "$lot" ] && break
+            echo "$lot" >> tous.txt
+            page=$((page+1))
+          done
+          echo "Déploiements trouvés : $(wc -l < tous.txt)"
+          plus_recent=$(head -1 tous.txt | cut -d' ' -f1)
+          gardes=0
+          supprimes=0
+          while read -r id sha; do
+            if [ "$id" = "$plus_recent" ] || git merge-base --is-ancestor "$sha" origin/main 2>/dev/null; then
+              gardes=$((gardes+1))
+              continue
+            fi
+            if [ "$ESSAI" = "true" ]; then
+              echo "à supprimer : $id ($sha)"
+            else
+              gh api -X POST "repos/$repo/deployments/$id/statuses" -f state=inactive > /dev/null
+              gh api -X DELETE "repos/$repo/deployments/$id"
+            fi
+            supprimes=$((supprimes+1))
+          done < tous.txt
+          echo "Gardés : $gardes"
+          if [ "$ESSAI" = "true" ]; then echo "À supprimer (essai) : $supprimes"; else echo "Supprimés : $supprimes"; fi
