@@ -12,7 +12,7 @@
   colonnes ID, Fichier, Type, Légende, Crédit ; seules les lignes dont « Fichier » est rempli sont publiées.
 Aucune dépendance : bibliothèque standard uniquement.
 """
-import argparse, csv, io, json, math, os, sys, time, urllib.request
+import argparse, csv, io, json, math, os, re, sys, time, urllib.request
 from datetime import datetime
 
 HEADERS = ["ID", "Type", "Année", "Date événement", "Date entrée", "Nom", "Seuil d'attribution",
@@ -289,6 +289,14 @@ def main():
     new_json["events"] = events
     if media is not None:
         new_json["media"] = media
+    # Date de la dernière veille (bandeau « Mise à jour » de la page) : écrite chaque jour par la veille dans
+    # derniere-veille.txt (AAAA-MM-JJ). Fichier absent ou mal formé : le champ garde sa valeur.
+    try:
+        v = open(os.path.join(os.path.dirname(os.path.abspath(a.out)), "derniere-veille.txt"), encoding="utf-8").read().strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            new_json = {"veille": v, **{k: x for k, x in new_json.items() if k != "veille"}}
+    except OSError:
+        pass
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(new_json, f, ensure_ascii=False, separators=(",", ":"))
 
