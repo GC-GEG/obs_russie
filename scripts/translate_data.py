@@ -11,14 +11,24 @@
   prioritaires sur DeepL.
 - En cas d'erreur DeepL (clé absente, quota…), le texte français est conservé pour les éléments non traduits
   et le script ne fait pas échouer la mise à jour.
+- Corrections de forme (apostrophes, espaces spéciales, point-virgule remplacé par un point) : si le nouveau texte
+  français est l'ancien texte avec ces seules retouches, la traduction en cache reçoit les mêmes retouches,
+  sans appel à DeepL. L'ancien texte est lu dans le dernier commit (git show HEAD:observatoire-data.json).
+- Plafond : si un passage doit envoyer plus de PLAFOND caractères à DeepL (deux langues comprises), il n'envoie rien,
+  les textes restent en français et une ligne « plafond DeepL » est écrite (la surveillance ouvre une issue).
+  Pour lever le plafond une fois : créer le fichier translations/forcer.txt (contenu libre). Le passage suivant
+  traduit tout, puis supprime le fichier.
+- Compteur : à la fin, une ligne « DeepL : X / Y caractères » lue sur /v2/usage (la clé n'est jamais écrite).
 Aucune dépendance : bibliothèque standard uniquement.
 """
-import csv, hashlib, json, os, sys, time, urllib.parse, urllib.request
+import csv, hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 
 LANGS = {"it": "IT", "es": "ES"}
 SRC = "observatoire-data.json"
 CACHE = "translations/cache.json"
 CORR = "translations/corrections.json"
+FORCER = "translations/forcer.txt"
+PLAFOND = 20000  # caractères par passage, deux langues comprises
 
 PAYS = {
     "it": {"Allemagne": "Germania", "Autriche": "Austria", "Belgique": "Belgio", "Bulgarie": "Bulgaria", "Chypre": "Cipro",
@@ -41,6 +51,51 @@ PAYS = {
 CONTEXT = ("Observatoire de la guerre russe en Europe, revue de géopolitique Le Grand Continent. "
            "Textes factuels et descriptifs sur des incidents (drones, sabotages, incendies, espionnage, ingérence). "
            "« l'Union » désigne l'Union européenne.")
+
+
+def _point(m):
+    return ". " + m.group(1).upper()
+
+
+# Retouches de forme appliquées à l'identique au français et aux traductions
+REGLES_FORME = [
+    (re.compile("[\u2019\u02bc]"), "'"),             # apostrophe courbe -> droite
+    (re.compile("[\u00a0\u202f\u2009]"), " "),      # espaces spéciales -> espace normale
+    (re.compile(r"\s*;\s+(\w)"), _point),            # « x ; y » -> « x. Y »
+]
+
+
+def forme(s):
+    for rx, rep in REGLES_FORME:
+        s = rx.sub(rep, s)
+    return s
+
+
+def ancien_francais():
+    """{(id, champ): texte} d'après observatoire-data.json au dernier commit, ou {} si illisible."""
+    try:
+        old = json.loads(subprocess.run(["git", "show", "HEAD:" + SRC], capture_output=True,
+                                        text=True, check=True).stdout)
+    except Exception:  # noqa
+        return {}
+    out = {}
+    for e in old.get("events", []):
+        for f in ("nom", "desc", "lieu"):
+            if e.get(f): out[(e.get("id"), f)] = e[f]
+    for k, m in (old.get("media") or {}).items():
+        if m.get("alt"): out[("media:" + k, "alt")] = m["alt"]
+    return out
+
+
+def usage(key):
+    host = "https://api-free.deepl.com" if key.endswith(":fx") else "https://api.deepl.com"
+    req = urllib.request.Request(host + "/v2/usage", headers={"Authorization": "DeepL-Auth-Key " + key,
+                                                              "User-Agent": "observatoire-bot"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        u = json.load(r)
+    n, lim = u["character_count"], u["character_limit"]
+    pct = 100 * n / lim if lim else 0
+    return f"DeepL : {n:,} / {lim:,} caractères ({pct:.0f} %)".replace(",", " ")
 
 
 def h(s):
@@ -85,17 +140,45 @@ def main():
     cache = load(CACHE, {})
     corr = load(CORR, {})
     report = []
+    forcer = os.path.exists(FORCER)
+    avant = ancien_francais()
 
-    for lang, target in LANGS.items():
+    # Paires (ancien texte, nouveau texte) d'un même champ, pour les corrections de forme
+    paires = []
+    for e in src["events"]:
+        for f in ("nom", "desc", "lieu"):
+            if e.get(f): paires.append((avant.get((e.get("id"), f)), e[f]))
+    for k, m in (src.get("media") or {}).items():
+        if m.get("alt"): paires.append((avant.get(("media:" + k, "alt")), m["alt"]))
+
+    # 1. Corrections de forme : la traduction en cache reçoit les mêmes retouches, sans DeepL
+    a_faire = {}
+    for lang in LANGS:
         c = cache.setdefault(lang, {})
         fix = corr.get(lang, {})
-        texts = set()
-        for e in src["events"]:
-            for f in ("nom", "desc", "lieu"):
-                if e.get(f): texts.add(e[f])
-        for m in (src.get("media") or {}).values():
-            if m.get("alt"): texts.add(m["alt"])
-        todo = [t for t in sorted(texts) if t not in fix and h(t) not in c]
+        repris = 0
+        for old, new in paires:
+            if new in fix or h(new) in c:
+                continue
+            if old and old != new and h(old) in c and forme(old) == new:
+                c[h(new)] = forme(c[h(old)])
+                repris += 1
+        if repris:
+            report.append(f"{lang} : {repris} textes repris de l'ancienne traduction (correction de forme, sans DeepL)")
+        a_faire[lang] = sorted({n for _, n in paires if n not in fix and h(n) not in c})
+
+    # 2. Plafond
+    volume = sum(len(t) for todo in a_faire.values() for t in todo)
+    bloque = bool(key) and volume > PLAFOND and not forcer
+    if bloque:
+        n = sum(len(t) for t in a_faire.values())
+        report.append(f"plafond DeepL : {n} textes ({volume} caractères, plafond {PLAFOND}) en attente de validation, "
+                      f"rien n'a été envoyé. Pour les traduire, créer {FORCER}.")
+
+    for lang, target in LANGS.items():
+        c = cache[lang]
+        fix = corr.get(lang, {})
+        todo = [] if bloque else a_faire[lang]
         done = 0
         if todo and key:
             try:
@@ -158,6 +241,14 @@ def main():
     if not os.path.exists(CORR):
         with open(CORR, "w", encoding="utf-8") as f:
             json.dump({"it": {}, "es": {}}, f, ensure_ascii=False, indent=1)
+    if forcer and not bloque and not any("erreur DeepL" in r for r in report):
+        os.remove(FORCER)
+        report.append(f"{FORCER} supprimé : plafond rétabli")
+    if key:
+        try:
+            report.append(usage(key))
+        except Exception as err:  # noqa
+            report.append(f"DeepL : compteur illisible ({str(err)[:100]})")
     print("\n".join(report) or "Traductions à jour.")
 
 
