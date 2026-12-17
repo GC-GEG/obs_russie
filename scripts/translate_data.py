@@ -11,6 +11,7 @@
   prioritaires sur DeepL.
 - En cas d'erreur DeepL (clé absente, quota…), le texte français est conservé pour les éléments non traduits
   et le script ne fait pas échouer la mise à jour.
+- Compteur : à la fin, une ligne « DeepL : X / Y caractères » lue sur /v2/usage (la clé n'est jamais écrite).
 Aucune dépendance : bibliothèque standard uniquement.
 """
 import csv, hashlib, json, os, sys, time, urllib.parse, urllib.request
@@ -41,6 +42,17 @@ PAYS = {
 CONTEXT = ("Observatoire de la guerre russe en Europe, revue de géopolitique Le Grand Continent. "
            "Textes factuels et descriptifs sur des incidents (drones, sabotages, incendies, espionnage, ingérence). "
            "« l'Union » désigne l'Union européenne.")
+
+
+def usage(key):
+    host = "https://api-free.deepl.com" if key.endswith(":fx") else "https://api.deepl.com"
+    req = urllib.request.Request(host + "/v2/usage", headers={"Authorization": "DeepL-Auth-Key " + key,
+                                                              "User-Agent": "observatoire-bot"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        u = json.load(r)
+    n, lim = u["character_count"], u["character_limit"]
+    pct = 100 * n / lim if lim else 0
+    return f"DeepL : {n:,} / {lim:,} caractères ({pct:.0f} %)".replace(",", " ")
 
 
 def h(s):
@@ -158,6 +170,11 @@ def main():
     if not os.path.exists(CORR):
         with open(CORR, "w", encoding="utf-8") as f:
             json.dump({"it": {}, "es": {}}, f, ensure_ascii=False, indent=1)
+    if key:
+        try:
+            report.append(usage(key))
+        except Exception as err:  # noqa
+            report.append(f"DeepL : compteur illisible ({str(err)[:100]})")
     print("\n".join(report) or "Traductions à jour.")
 
 

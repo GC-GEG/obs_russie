@@ -5,12 +5,14 @@ Lancé à la fin de chaque exécution de update-data.yml, même en cas d'échec.
 Ouvre une issue sur le dépôt quand un problème apparaît, et la ferme seule
 quand il disparaît. GitHub envoie une notification à chaque issue ouverte.
 
-Trois surveillances :
+Surveillances :
 - « Publication bloquée » : la génération de observatoire-data.json a échoué
   (ligne invalide, baisse suspecte, feuille illisible) ou l'envoi vers le dépôt a échoué.
   Le site garde l'ancienne version.
 - « Traductions incomplètes » : DeepL a échoué ou manque, des textes restent en français
   dans les versions italienne et espagnole.
+- « Quota DeepL bientôt épuisé » : le compteur /v2/usage dépasse SEUIL_QUOTA % du forfait
+  (ligne « DeepL : X / Y caractères (Z %) » écrite par translate_data.py).
 - « Lancement depuis Master arrêté » : plus aucun lancement manuel (workflow_dispatch)
   depuis SEUIL_HEURES heures. Vérifié par l'exécution planifiée de la minute 17 seulement.
 
@@ -19,13 +21,15 @@ GITHUB_SERVER_URL, GITHUB_RUN_ID, BUILD_OUTCOME et PUBLISH_OUTCOME (success, fai
 BUILD_LOG et TR_LOG (journaux de génération et de traduction).
 Aucune dépendance : bibliothèque standard uniquement.
 """
-import json, os, sys, urllib.error, urllib.request
+import json, os, re, sys, urllib.error, urllib.request
 from datetime import datetime, timezone
 
 PREFIXE = "[Surveillance] "
 BLOQUEE = PREFIXE + "Publication bloquée"
 TRADUCTIONS = PREFIXE + "Traductions incomplètes"
 MASTER = PREFIXE + "Lancement depuis Master arrêté"
+QUOTA = PREFIXE + "Quota DeepL bientôt épuisé"
+SEUIL_QUOTA = 85
 SEUIL_HEURES = 3
 WORKFLOW = "update-data.yml"
 API = "https://api.github.com"
@@ -106,6 +110,15 @@ def problemes_traduction(log):
     return [l.strip() for l in log.splitlines() if "erreur DeepL" in l or "restent en français" in l]
 
 
+def compteur_deepl(log):
+    """(ligne, pourcentage) du compteur DeepL, ou (None, None) s'il manque."""
+    for l in log.splitlines():
+        m = re.search(r"DeepL : .* \((\d+) %\)", l)
+        if m:
+            return l.strip(), int(m.group(1))
+    return None, None
+
+
 def dernier_lancement_manuel(depot):
     r = api("GET", f"/repos/{depot}/actions/workflows/{WORKFLOW}/runs?event=workflow_dispatch&per_page=1")
     runs = r.get("workflow_runs") or []
@@ -147,6 +160,15 @@ def main():
             signaler(depot, ouvertes, TRADUCTIONS, texte)
         else:
             clore(depot, ouvertes, TRADUCTIONS, "Les traductions sont complètes. " + lien)
+
+        ligne, pct = compteur_deepl(lire(os.environ.get("TR_LOG")))
+        if pct is not None and pct >= SEUIL_QUOTA:
+            texte = (f"{ligne}\n\nLe forfait DeepL ne se réinitialise pas. Une fois épuisé, les textes nouveaux "
+                     "ou modifiés resteront en français dans les versions italienne et espagnole. "
+                     "Passer à un forfait supérieur ou limiter les retraductions.\n\n" + lien)
+            signaler(depot, ouvertes, QUOTA, texte)
+        elif pct is not None:
+            clore(depot, ouvertes, QUOTA, f"{ligne} " + lien)
 
     # 3. Lancement depuis Master
     if evenement == "workflow_dispatch":
