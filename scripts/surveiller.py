@@ -11,6 +11,8 @@ Surveillances :
   Le site garde l'ancienne version.
 - « Traductions incomplètes » : DeepL a échoué ou manque, des textes restent en français
   dans les versions italienne et espagnole.
+- « Grosse retraduction à valider » : un passage aurait envoyé à DeepL plus que le plafond de
+  translate_data.py. Rien n'est envoyé tant que translations/forcer.txt n'existe pas.
 - « Quota DeepL bientôt épuisé » : le compteur /v2/usage dépasse SEUIL_QUOTA % du forfait
   (ligne « DeepL : X / Y caractères (Z %) » écrite par translate_data.py).
 - « Lancement depuis Master arrêté » : plus aucun lancement manuel (workflow_dispatch)
@@ -30,6 +32,7 @@ TRADUCTIONS = PREFIXE + "Traductions incomplètes"
 MASTER = PREFIXE + "Lancement depuis Master arrêté"
 QUOTA = PREFIXE + "Quota DeepL bientôt épuisé"
 SEUIL_QUOTA = 85
+PLAFOND = PREFIXE + "Grosse retraduction à valider"
 SEUIL_HEURES = 3
 WORKFLOW = "update-data.yml"
 API = "https://api.github.com"
@@ -160,6 +163,18 @@ def main():
             signaler(depot, ouvertes, TRADUCTIONS, texte)
         else:
             clore(depot, ouvertes, TRADUCTIONS, "Les traductions sont complètes. " + lien)
+
+        bloc = [l.strip() for l in lire(os.environ.get("TR_LOG")).splitlines() if "plafond DeepL" in l]
+        if bloc:
+            texte = (bloc[0] + "\n\nUne modification touche beaucoup de textes à la fois (correction en masse, "
+                     "nouvelle version des données). Elle consommerait une part importante du forfait DeepL, "
+                     "qui ne se réinitialise pas. En attendant, ces textes restent en français dans les versions "
+                     "italienne et espagnole.\n\nPour les traduire : créer dans le dépôt le fichier "
+                     "`translations/forcer.txt` (Add file, contenu libre). Le passage suivant traduit tout, "
+                     "supprime le fichier et cette issue se ferme seule.\n\n" + lien)
+            signaler(depot, ouvertes, PLAFOND, texte)
+        else:
+            clore(depot, ouvertes, PLAFOND, "Plus rien n'attend de validation. " + lien)
 
         ligne, pct = compteur_deepl(lire(os.environ.get("TR_LOG")))
         if pct is not None and pct >= SEUIL_QUOTA:

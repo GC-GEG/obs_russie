@@ -14,6 +14,10 @@
 - Corrections de forme (apostrophes, espaces spéciales, point-virgule remplacé par un point) : si le nouveau texte
   français est l'ancien texte avec ces seules retouches, la traduction en cache reçoit les mêmes retouches,
   sans appel à DeepL. L'ancien texte est lu dans le dernier commit (git show HEAD:observatoire-data.json).
+- Plafond : si un passage doit envoyer plus de PLAFOND caractères à DeepL (deux langues comprises), il n'envoie rien,
+  les textes restent en français et une ligne « plafond DeepL » est écrite (la surveillance ouvre une issue).
+  Pour lever le plafond une fois : créer le fichier translations/forcer.txt (contenu libre). Le passage suivant
+  traduit tout, puis supprime le fichier.
 - Compteur : à la fin, une ligne « DeepL : X / Y caractères » lue sur /v2/usage (la clé n'est jamais écrite).
 Aucune dépendance : bibliothèque standard uniquement.
 """
@@ -23,6 +27,8 @@ LANGS = {"it": "IT", "es": "ES"}
 SRC = "observatoire-data.json"
 CACHE = "translations/cache.json"
 CORR = "translations/corrections.json"
+FORCER = "translations/forcer.txt"
+PLAFOND = 20000  # caractères par passage, deux langues comprises
 
 PAYS = {
     "it": {"Allemagne": "Germania", "Autriche": "Austria", "Belgique": "Belgio", "Bulgarie": "Bulgaria", "Chypre": "Cipro",
@@ -134,6 +140,7 @@ def main():
     cache = load(CACHE, {})
     corr = load(CORR, {})
     report = []
+    forcer = os.path.exists(FORCER)
     avant = ancien_francais()
 
     # Paires (ancien texte, nouveau texte) d'un même champ, pour les corrections de forme
@@ -160,10 +167,18 @@ def main():
             report.append(f"{lang} : {repris} textes repris de l'ancienne traduction (correction de forme, sans DeepL)")
         a_faire[lang] = sorted({n for _, n in paires if n not in fix and h(n) not in c})
 
+    # 2. Plafond
+    volume = sum(len(t) for todo in a_faire.values() for t in todo)
+    bloque = bool(key) and volume > PLAFOND and not forcer
+    if bloque:
+        n = sum(len(t) for t in a_faire.values())
+        report.append(f"plafond DeepL : {n} textes ({volume} caractères, plafond {PLAFOND}) en attente de validation, "
+                      f"rien n'a été envoyé. Pour les traduire, créer {FORCER}.")
+
     for lang, target in LANGS.items():
         c = cache[lang]
         fix = corr.get(lang, {})
-        todo = a_faire[lang]
+        todo = [] if bloque else a_faire[lang]
         done = 0
         if todo and key:
             try:
@@ -226,6 +241,9 @@ def main():
     if not os.path.exists(CORR):
         with open(CORR, "w", encoding="utf-8") as f:
             json.dump({"it": {}, "es": {}}, f, ensure_ascii=False, indent=1)
+    if forcer and not bloque and not any("erreur DeepL" in r for r in report):
+        os.remove(FORCER)
+        report.append(f"{FORCER} supprimé : plafond rétabli")
     if key:
         try:
             report.append(usage(key))
