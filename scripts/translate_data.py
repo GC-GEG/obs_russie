@@ -100,7 +100,7 @@ def usage(key):
         u = json.load(r)
     n, lim = u["character_count"], u["character_limit"]
     pct = 100 * n / lim if lim else 0
-    return f"DeepL, compteur du mois : {n:,} / {lim:,} caractères ({pct:.0f} %)".replace(",", " ")
+    return "DeepL, compteur du mois : " + f"{n:,} / {lim:,} caractères ({pct:.0f} %)".replace(",", " ")
 
 
 def h(s):
