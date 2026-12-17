@@ -18,7 +18,11 @@
   les textes restent en français et une ligne « plafond DeepL » est écrite (la surveillance ouvre une issue).
   Pour lever le plafond une fois : créer le fichier translations/forcer.txt (contenu libre). Le passage suivant
   traduit tout, puis supprime le fichier.
-- Compteur : à la fin, une ligne « DeepL : X / Y caractères » lue sur /v2/usage (la clé n'est jamais écrite).
+- Compteur : à la fin, une ligne « DeepL, compteur du mois : X / Y caractères » lue sur /v2/usage (la clé n'est
+  jamais écrite). Ce compteur repart de zéro chaque mois (le 10), alors que le forfait est un volume total.
+- Total : translations/total.json garde le cumul des caractères envoyés depuis le premier envoi (10/11/2026,
+  806 048 caractères au 17/12/2026, reconstitués d'après l'historique du cache). Ligne « DeepL total : X / Y
+  caractères » : c'est elle que la surveillance compare au seuil.
 Aucune dépendance : bibliothèque standard uniquement.
 """
 import csv, hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
@@ -26,6 +30,7 @@ import csv, hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.r
 LANGS = {"it": "IT", "es": "ES"}
 SRC = "observatoire-data.json"
 CACHE = "translations/cache.json"
+TOTAL = "translations/total.json"
 CORR = "translations/corrections.json"
 FORCER = "translations/forcer.txt"
 PLAFOND = 20000  # caractères par passage, deux langues comprises
@@ -95,7 +100,7 @@ def usage(key):
         u = json.load(r)
     n, lim = u["character_count"], u["character_limit"]
     pct = 100 * n / lim if lim else 0
-    return f"DeepL : {n:,} / {lim:,} caractères ({pct:.0f} %)".replace(",", " ")
+    return f"DeepL, compteur du mois : {n:,} / {lim:,} caractères ({pct:.0f} %)".replace(",", " ")
 
 
 def h(s):
@@ -140,6 +145,8 @@ def main():
     cache = load(CACHE, {})
     corr = load(CORR, {})
     report = []
+    total = load(TOTAL, {"caracteres": 0, "limite": 1000000, "depuis": "2026-11-10"})
+    envoye = 0
     forcer = os.path.exists(FORCER)
     avant = ancien_francais()
 
@@ -184,7 +191,9 @@ def main():
             try:
                 for i in range(0, len(todo), 40):
                     batch = todo[i:i + 40]
-                    for t, tr in zip(batch, deepl(batch, target, key)):
+                    res = deepl(batch, target, key)
+                    envoye += sum(len(t) for t in batch)
+                    for t, tr in zip(batch, res):
                         c[h(t)] = tr
                         done += 1
             except Exception as err:  # noqa
@@ -244,11 +253,19 @@ def main():
     if forcer and not bloque and not any("erreur DeepL" in r for r in report):
         os.remove(FORCER)
         report.append(f"{FORCER} supprimé : plafond rétabli")
+    if envoye:
+        total["caracteres"] = total.get("caracteres", 0) + envoye
+        total["maj"] = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        with open(TOTAL, "w", encoding="utf-8") as f:
+            json.dump(total, f, ensure_ascii=False, indent=1)
     if key:
+        n, lim = total.get("caracteres", 0), total.get("limite") or 1000000
+        d = "/".join(reversed(total.get("depuis", "2026-11-10").split("-")))
+        report.append(f"DeepL total : {n:,} / {lim:,} caractères depuis le {d} ({100 * n / lim:.0f} %)".replace(",", " "))
         try:
             report.append(usage(key))
         except Exception as err:  # noqa
-            report.append(f"DeepL : compteur illisible ({str(err)[:100]})")
+            report.append(f"DeepL, compteur du mois illisible ({str(err)[:100]})")
     print("\n".join(report) or "Traductions à jour.")
 
 

@@ -13,8 +13,9 @@ Surveillances :
   dans les versions italienne et espagnole.
 - « Grosse retraduction à valider » : un passage aurait envoyé à DeepL plus que le plafond de
   translate_data.py. Rien n'est envoyé tant que translations/forcer.txt n'existe pas.
-- « Quota DeepL bientôt épuisé » : le compteur /v2/usage dépasse SEUIL_QUOTA % du forfait
-  (ligne « DeepL : X / Y caractères (Z %) » écrite par translate_data.py).
+- « Quota DeepL bientôt épuisé » : le total des caractères envoyés depuis le premier envoi dépasse
+  SEUIL_QUOTA % du forfait (ligne « DeepL total : … (Z %) » écrite par translate_data.py). Le compteur
+  /v2/usage, mensuel, n'est donné qu'à titre d'information.
 - « Lancement depuis Master arrêté » : plus aucun lancement manuel (workflow_dispatch)
   depuis SEUIL_HEURES heures. Vérifié par l'exécution planifiée de la minute 17 seulement.
 
@@ -114,9 +115,9 @@ def problemes_traduction(log):
 
 
 def compteur_deepl(log):
-    """(ligne, pourcentage) du compteur DeepL, ou (None, None) s'il manque."""
+    """(ligne, pourcentage) du total DeepL, ou (None, None) s'il manque."""
     for l in log.splitlines():
-        m = re.search(r"DeepL : .* \((\d+) %\)", l)
+        m = re.search(r"DeepL total : .* \((\d+) %\)", l)
         if m:
             return l.strip(), int(m.group(1))
     return None, None
