@@ -27,3 +27,7 @@ antérieurs au 23 sept. », et ajoute le nouveau texte du premier chiffre clé, 
 Sans elle, `build_lang.py` s'arrête (une entrée de la page de production a disparu).
 `i18n/build_lang_production.py` remplace `scripts/build_lang.py` dans ce même commit : il connaît le nouveau titre
 (« Observatoire de la guerre politique en Europe ») et ne réduit plus la taille du titre, que la page française a déjà.
+
+## Passe 41 (18/12/2026) : indexation
+`tools/pack.py` ajoute au chargeur la balise `<meta name="robots" content="noindex, indexifembedded">` : Google n'indexe jamais la page seule
+(adresse /iframes/ du site, copies de gc-geg.github.io) et compte son contenu dans la page WordPress qui l'intègre.
