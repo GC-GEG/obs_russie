@@ -1,7 +1,7 @@
 {
- "caracteres": 841108,
- "limite": 1000000,
- "depuis": "2026-11-10",
- "maj": "2026-12-21 09:28 UTC",
- "note": "Cumul reconstitué d'après l'historique de translations/cache.json (10/11 au 17/12/2026), puis tenu par translate_data.py."
+ "caracteres": 0,
+ "limite": null,
+ "depuis": "2026-12-21",
+ "maj": "2026-12-21 09:37 UTC",
+ "note": "Clé de l'abonnement DeepL du Grand Continent depuis le 21/12/2026. Ancienne clé perso : 841 108 caractères du 10/11 au 21/12/2026."
 }

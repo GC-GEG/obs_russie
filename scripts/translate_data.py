@@ -19,10 +19,12 @@
   Pour lever le plafond une fois : créer le fichier translations/forcer.txt (contenu libre). Le passage suivant
   traduit tout, puis supprime le fichier.
 - Compteur : à la fin, une ligne « DeepL, compteur du mois : X / Y caractères » lue sur /v2/usage (la clé n'est
-  jamais écrite). Ce compteur repart de zéro chaque mois (le 10), alors que le forfait est un volume total.
+  jamais écrite). Avec la clé du Grand Continent, il compte tout le compte du journal (site compris).
 - Total : translations/total.json garde le cumul des caractères envoyés depuis le premier envoi (10/11/2026,
   806 048 caractères au 17/12/2026, reconstitués d'après l'historique du cache). Ligne « DeepL total : X / Y
-  caractères » : c'est elle que la surveillance compare au seuil.
+  caractères » : c'est elle que la surveillance compare au seuil. Depuis le 21/12/2026, la clé est celle de
+  l'abonnement du Grand Continent : total remis à zéro, « limite » vide (null), la ligne n'a plus de pourcentage
+  et l'alerte ne sonne pas. Elle revient seule si une limite est remise dans total.json.
 Aucune dépendance : bibliothèque standard uniquement.
 """
 import csv, hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
@@ -259,9 +261,12 @@ def main():
         with open(TOTAL, "w", encoding="utf-8") as f:
             json.dump(total, f, ensure_ascii=False, indent=1)
     if key:
-        n, lim = total.get("caracteres", 0), total.get("limite") or 1000000
+        n, lim = total.get("caracteres", 0), total.get("limite")
         d = "/".join(reversed(total.get("depuis", "2026-11-10").split("-")))
-        report.append(f"DeepL total : {n:,} / {lim:,} caractères depuis le {d} ({100 * n / lim:.0f} %)".replace(",", " "))
+        if lim:
+            report.append(f"DeepL total : {n:,} / {lim:,} caractères depuis le {d} ({100 * n / lim:.0f} %)".replace(",", " "))
+        else:  # clé sans plafond (abonnement du Grand Continent) : pas de pourcentage, donc pas d'alerte
+            report.append(f"DeepL total : {n:,} caractères depuis le {d}".replace(",", " "))
         try:
             report.append(usage(key))
         except Exception as err:  # noqa
