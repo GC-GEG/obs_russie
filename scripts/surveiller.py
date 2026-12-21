@@ -15,7 +15,8 @@ Surveillances :
   translate_data.py. Rien n'est envoyé tant que translations/forcer.txt n'existe pas.
 - « Quota DeepL bientôt épuisé » : le total des caractères envoyés depuis le premier envoi dépasse
   SEUIL_QUOTA % du forfait (ligne « DeepL total : … (Z %) » écrite par translate_data.py). Le compteur
-  /v2/usage, mensuel, n'est donné qu'à titre d'information.
+  /v2/usage, mensuel, n'est donné qu'à titre d'information. Sans limite dans translations/total.json
+  (clé du Grand Continent depuis le 21/12/2026), la ligne n'a pas de pourcentage et cette alerte ne sonne pas.
 - « Lancement depuis Master arrêté » : plus aucun lancement manuel (workflow_dispatch)
   depuis SEUIL_HEURES heures. Vérifié par l'exécution planifiée de la minute 17 seulement.
 
