@@ -59,6 +59,21 @@ CONTEXT = ("Observatoire de la guerre russe en Europe, revue de géopolitique Le
            "Textes factuels et descriptifs sur des incidents (drones, sabotages, incendies, espionnage, ingérence). "
            "« l'Union » désigne l'Union européenne.")
 
+# « județ » gardé en italien et en espagnol quand le français l'emploie (DeepL écrit « contea » ou « condado »)
+JUDET = {
+    "it": [(re.compile(r"\bnella contea\b"), "nel județ"), (re.compile(r"\bdella contea\b"), "del județ"),
+           (re.compile(r"\bla contea\b"), "il județ"), (re.compile(r"\bcontea\b"), "județ"), (re.compile(r"\bContea\b"), "Județ")],
+    "es": [(re.compile(r"\bcondado\b"), "județ"), (re.compile(r"\bCondado\b"), "Județ")],
+}
+
+
+def judet(fr, txt, lang):
+    if not txt or "județ" not in fr.lower():
+        return txt
+    for pat, rep in JUDET[lang]:
+        txt = pat.sub(rep, txt)
+    return txt
+
 
 def _point(m):
     return ". " + m.group(1).upper()
@@ -207,7 +222,7 @@ def main():
 
         def tr(s):
             if not s: return s
-            return fix.get(s) or c.get(h(s)) or s
+            return fix.get(s) or judet(s, c.get(h(s)), lang) or s
 
         out = dict(src)
         out["lang"] = lang
