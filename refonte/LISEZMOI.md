@@ -31,3 +31,6 @@ Sans elle, `build_lang.py` s'arrête (une entrée de la page de production a dis
 ## Passe 41 (18/12/2026) : indexation
 `tools/pack.py` ajoute au chargeur la balise `<meta name="robots" content="noindex, indexifembedded">` : Google n'indexe jamais la page seule
 (adresse /iframes/ du site, copies de gc-geg.github.io) et compte son contenu dans la page WordPress qui l'intègre.
+
+## Passe 42 (1/01/2027) : année du « Jour le plus chargé »
+La tuile écrivait « 2026 » en dur. Elle affiche maintenant l'année réelle du jour record. Aucun texte nouveau, aucun changement visible tant que ce jour est en 2026.
